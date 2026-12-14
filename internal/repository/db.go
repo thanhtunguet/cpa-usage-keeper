@@ -206,6 +206,12 @@ func OpenDatabaseConnection(cfg config.Config) (*gorm.DB, error) {
 	if err := db.Exec("PRAGMA foreign_keys=ON").Error; err != nil {
 		return nil, fmt.Errorf("enable sqlite foreign keys: %w", err)
 	}
+	// Keep SQLite temps in memory. On Android the process cwd is often "/" (read-only)
+	// and TMPDIR is unset, so disk-backed temps fail with "disk I/O error: read-only file system".
+	if err := db.Exec("PRAGMA temp_store=MEMORY").Error; err != nil {
+		return nil, fmt.Errorf("set sqlite temp_store: %w", err)
+	}
+	ensureWritableSQLiteTempDir(cfg.SQLitePath)
 
 	// 未迁移连接交给调用方；初始化身份、备份和历史 schema 均由后续阶段显式控制。
 	closeOnError = false
@@ -261,6 +267,30 @@ func sqliteDSN(path string) string {
 		return trimmed
 	}
 	return trimmed + "?_busy_timeout=15000&_foreign_keys=on"
+}
+
+// ensureWritableSQLiteTempDir points TMPDIR/SQLITE_TMPDIR at the database directory when
+// the process would otherwise spill SQLite temps onto a read-only cwd (common on Android).
+func ensureWritableSQLiteTempDir(sqlitePath string) {
+	path := strings.TrimSpace(sqlitePath)
+	if i := strings.Index(path, "?"); i >= 0 {
+		path = path[:i]
+	}
+	dir := filepath.Dir(path)
+	if dir == "" || dir == "." {
+		return
+	}
+	if abs, err := filepath.Abs(dir); err == nil {
+		dir = abs
+	}
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		return
+	}
+	for _, key := range []string{"TMPDIR", "SQLITE_TMPDIR"} {
+		if strings.TrimSpace(os.Getenv(key)) == "" {
+			_ = os.Setenv(key, dir)
+		}
+	}
 }
 
 // sqliteReadDSN 把文件路径规范化为 SQLite URI，并强制底层只读模式与连接级 query_only 保护。

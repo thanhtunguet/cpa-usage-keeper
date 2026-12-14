@@ -165,7 +165,7 @@ func TestOpenDatabaseConfiguresSQLiteRuntime(t *testing.T) {
 		t.Fatalf("expected WAL journal mode, got %q", journalMode)
 	}
 
-	for pragma, want := range map[string]int{"busy_timeout": 15000, "synchronous": 1, "foreign_keys": 1} {
+	for pragma, want := range map[string]int{"busy_timeout": 15000, "synchronous": 1, "foreign_keys": 1, "temp_store": 2} {
 		var got int
 		if err := db.Raw("PRAGMA " + pragma).Scan(&got).Error; err != nil {
 			t.Fatalf("read %s: %v", pragma, err)

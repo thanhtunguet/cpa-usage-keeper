@@ -101,6 +101,13 @@ func (r *Runtime) Start(ctx context.Context, cfg BootstrapConfig) error {
 		r.setError(err)
 		return fmt.Errorf("create keeper workspace: %w", err)
 	}
+	// Android app processes often have cwd "/" and no TMPDIR. SQLite (go-sqlite3) then
+	// tries to create temp files on the read-only rootfs and fails inbox writes with EROFS.
+	for _, key := range []string{"TMPDIR", "SQLITE_TMPDIR"} {
+		if strings.TrimSpace(os.Getenv(key)) == "" {
+			_ = os.Setenv(key, cfg.WorkspaceDir)
+		}
+	}
 
 	appCfg := keeperconfig.Config{
 		AppHost:                       cfg.BindHost,
