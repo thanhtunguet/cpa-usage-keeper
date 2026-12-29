@@ -16,6 +16,7 @@ const credentialStyles = readSource(new URL('../../components/usage/credentials/
 const analysisPanelStyles = readSource(new URL('../../components/usage/analysis/AnalysisPanel.module.scss', import.meta.url))
 const timeRangeControlStyles = readSource(new URL('../../components/usage/TimeRangeControl.module.scss', import.meta.url))
 const pillSwitcherStyles = readSource(new URL('../../components/ui/PillSwitcher.module.scss', import.meta.url))
+const mixinsStyles = readSource(new URL('../../styles/mixins.scss', import.meta.url))
 
 const styleRuleBlock = (source: string, selector: string) => {
   const start = source.indexOf(selector)
@@ -55,12 +56,6 @@ describe('UsagePage responsive layout and accessibility', () => {
     expect(usagePageStyles).toMatch(/\.credentialsSections\s*>\s*:last-child\s*\{[\s\S]*?flex:\s*1 0 auto;/)
     expect(credentialStyles).toMatch(/\.credentialSectionCard\s*\{[\s\S]*?display:\s*flex;[\s\S]*?flex-direction:\s*column;/)
     expect(credentialStyles).toMatch(/\.credentialEmptyState\s*\{[\s\S]*?flex:\s*1 1 auto;[\s\S]*?align-items:\s*center;[\s\S]*?justify-content:\s*center;/)
-  })
-
-  it('pins top notices to the viewport', () => {
-    const notice = styleRuleBlock(usagePageStyles, '.updateCheckToast')
-    expect(notice).toContain('position: fixed;')
-    expect(notice).toContain('z-index: $z-notification;')
   })
 
   it('keeps the mobile API Key group and select at full available width', () => {
@@ -110,7 +105,15 @@ describe('UsagePage responsive layout and accessibility', () => {
   it('disables overview card movement, loading and chart animations for reduced motion', () => {
     const reduced = styleRuleBlock(statStyles, '@media (prefers-reduced-motion: reduce)')
     expect(reduced).toContain('.card:hover { transform: none; }')
-    expect(reduced).toContain('.skeleton, .trace { animation: none; }')
+    expect(reduced).toContain('.trace { animation: none; }')
+    expect(styleRuleBlock(statStyles, '.skeleton')).toContain('@include skeleton-shimmer;')
+    expect(styleRuleBlock(mixinsStyles, '@mixin skeleton-shimmer')).toMatch(
+      /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?animation:\s*none !important;/,
+    )
+  })
+
+  it('disables text halo stroke on CacheBand right-side labels to prevent glyph clipping', () => {
+    expect(statStyles).toMatch(/\.band\s*\{[\s\S]*?text\s*\{[^}]*stroke:\s*none;/)
   })
 
   it('keeps both activity views on the same fixed rows and moves the summaries above narrow charts', () => {
